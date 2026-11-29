@@ -1,4 +1,5 @@
 #include "../include/disco.h" 
+#include "../include/archivo.h"
 
 #include <iostream> 
 
@@ -35,6 +36,35 @@ int main() {
 
     cout << "Bloques ocupados: " << disco.getBloquesOcupados() << "\n";
     cout << "Bloques Libres: " << disco.getBloquesLibres() << "\n";
+
+    Archivo archivo(1, 5, bloque_size_kb);
+
+    cout << "ID del archivo: " << archivo.getIdArchivo() << endl;
+    cout << "Tamaño del archivo: " << archivo.getTamanoKB() << "KB" << endl;
+    cout << "Bloques necesarios: " << archivo.getCantidadBloques() << endl;
+
+    disco.OcuparBloque(10, archivo.getCantidadBloques());
+
+    for (int i = 0; i < archivo.getCantidadBloques(); i++) {
+        archivo.RegistrarBloque(10 + i);
+    }
+
+    cout << "Bloques asignados al archivo: " << archivo.getCantidadBloquesAsignados() << endl;
+
+    cout << "Numeros de bloques: ";
+
+    vector<int> bloques = archivo.getBloquesAsignados();
+
+    for (int bloque : bloques) {
+        cout << bloque << " ";
+    }
+
+    cout << "ESTADO FINAL DEL DISCO";
+
+    disco.mostrarDisco();
+
+    cout << "bloques ocupados: " << disco.getBloquesOcupados() << "\n";
+    cout << "bloques libres: " << disco.getBloquesLibres() << "\n";
 
     return 0; 
 }
