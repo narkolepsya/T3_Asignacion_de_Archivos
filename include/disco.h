@@ -1,31 +1,30 @@
 #ifndef DISCO_H
 #define DISCO_H
 
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 using namespace std;
 
-struct Bloque {
-    bool ocupado;
-    int id_archivo;
-};
-
-class Disco { 
+class Disco {
     private:
-        int total_bloques;
-        int bloque_size_kb;
-        vector<Bloque> bloques;
+        uint64_t bloque_bytes;
+        uint64_t bytes_sobrantes;
+        vector<bool> bitmap;
+        vector<int> propietarios;
 
     public:
-        Disco(int disco_size_mb, int bloque_size_kb);
+        Disco(uint64_t disco_bytes, uint64_t bloque_bytes);
 
-        int getTotalBloques() const;
-        int getTamanoBloque() const;
-        int getBloquesLibres() const;
-        int getBloquesOcupados() const;
+        size_t getTotalBloques() const;
+        uint64_t getTamanoBloque() const;
+        uint64_t getBytesSobrantes() const;
+        size_t getBloquesLibres() const;
+        size_t getBloquesOcupados() const;
 
-        bool OcuparBloque(int indice_bloque, int id_archivo);
-        bool LiberarBloques(int indice_bloque);
+        bool OcuparBloque(size_t indice_bloque, int id_archivo);
+        bool LiberarBloques(size_t indice_bloque);
 
         void mostrarDisco() const;
 };

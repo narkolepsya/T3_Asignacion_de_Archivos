@@ -1,95 +1,71 @@
 #include "../include/disco.h"
 
+#include <algorithm>
 #include <iostream>
+#include <stdexcept>
 
-Disco::Disco(int disco_size_mb, int bloque_size_kb) {
-
-    long long tamano_total_kb = static_cast<long long> (disco_size_mb) * 1024;
-
-    total_bloques = tamano_total_kb / bloque_size_kb;
-
-    this->bloque_size_kb = bloque_size_kb;
-
-    bloques.resize(total_bloques, {false, -1});
-}
-
-int Disco::getTotalBloques() const {
-    return total_bloques;
-}
-
-int Disco::getTamanoBloque() const {
-    return bloque_size_kb;
-}
-
-int Disco::getBloquesLibres() const {
-
-    int  bloques_libres = 0;
-    
-    for (const Bloque& bloque : bloques) {
-        if (!bloque.ocupado) {
-            bloques_libres++;
-        }
+Disco::Disco(uint64_t disco_bytes, uint64_t bloque_bytes) : bloque_bytes(bloque_bytes) {
+    if (bloque_bytes == 0 || bloque_bytes > disco_bytes) {
+        throw invalid_argument("El bloque debe ser positivo y caber en el disco.");
     }
-
-    return bloques_libres;
+    uint64_t cantidad = disco_bytes / bloque_bytes;
+    bytes_sobrantes = disco_bytes % bloque_bytes;
+    if (cantidad > bitmap.max_size() || cantidad > propietarios.max_size()) {
+        throw length_error("Demasiados bloques.");
+    }
+    bitmap.resize(cantidad, false);
+    propietarios.resize(cantidad);
 }
 
-int Disco::getBloquesOcupados() const{
-    return total_bloques - getBloquesLibres();
+size_t Disco::getTotalBloques() const {
+    return bitmap.size();
 }
 
-bool Disco::OcuparBloque(int indice_bloque, int id_archivo) {
+uint64_t Disco::getTamanoBloque() const {
+    return bloque_bytes;
+}
 
-    if (indice_bloque < 0 || indice_bloque >= total_bloques){
+uint64_t Disco::getBytesSobrantes() const {
+    return bytes_sobrantes;
+}
+
+size_t Disco::getBloquesLibres() const {
+    return bitmap.size() - getBloquesOcupados();
+}
+
+size_t Disco::getBloquesOcupados() const {
+    return count(bitmap.begin(), bitmap.end(), true);
+}
+
+bool Disco::OcuparBloque(size_t indice_bloque, int id_archivo) {
+    if (indice_bloque >= bitmap.size() || bitmap[indice_bloque]) {
         return false;
     }
-
-    if (bloques[indice_bloque].ocupado){
-        return false;
-    }
-
-    bloques[indice_bloque].ocupado = true;
-    bloques[indice_bloque].id_archivo = id_archivo;
-
+    propietarios[indice_bloque] = id_archivo;
+    bitmap[indice_bloque] = true;
     return true;
 }
 
-bool Disco::LiberarBloques(int indice_bloque) {
-
-    if (indice_bloque < 0 || indice_bloque >= total_bloques) {
+bool Disco::LiberarBloques(size_t indice_bloque) {
+    if (indice_bloque >= bitmap.size() || !bitmap[indice_bloque]) {
         return false;
     }
-
-    if (!bloques[indice_bloque].ocupado) {
-        return false;
-    }
-
-    bloques[indice_bloque].ocupado = false; 
-    bloques[indice_bloque].id_archivo = -1;
-
+    bitmap[indice_bloque] = false;
     return true;
 }
 
 void Disco::mostrarDisco() const {
-    
-    cout << "ESTADO DEL DISCO";
-
-    for (int i = 0; i < total_bloques; i++){
-
+    cout << "ESTADO DEL DISCO\n";
+    for (size_t i = 0; i < bitmap.size(); i++) {
         cout << "[";
-
-        if (bloques[i].ocupado) {
-            cout << bloques[i].id_archivo;
-        }else {
+        if (bitmap[i]) {
+            cout << propietarios[i];
+        } else {
             cout << "LIBRE";
         }
-
         cout << "]";
-
-        if ((i + 1) % 10 == 0) {
-            cout << "\n";
+        if ((i + 1) % 10 == 0 || i + 1 == bitmap.size()) {
+            cout << '\n';
         }
     }
-
-    cout << " ";
 }
