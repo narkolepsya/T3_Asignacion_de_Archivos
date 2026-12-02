@@ -11,6 +11,7 @@
 #include <iosfwd>
 #include <optional>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace std;
@@ -21,7 +22,7 @@ struct Configuracion;
 class Simulacion {
 public:
     Simulacion(Disco& disco, const Configuracion& configuracion, uint64_t semilla,
-               ostream& salida);
+               ostream& salida, ostream* registro = nullptr);
     chrono::seconds proximoEvento() const;
     void avanzarHasta(chrono::seconds tiempo);
     ResultadoAsignacion resultado() const;
@@ -30,6 +31,7 @@ public:
 private:
     Disco& disco;
     ostream& salida;
+    ostream* registro;
     PoliticaContigua politica;
     optional<AsignacionEnlazada> enlazada;
     optional<AsignacionIndexada> indexada;
@@ -41,12 +43,15 @@ private:
     chrono::seconds proximaCreacion{2};
     chrono::seconds proximoMantenimiento{30};
 
+    void publicar(const string& texto);
+    void registrarEstado();
+    bool esContigua() const;
     void crearArchivo();
     void eliminarArchivo();
     void accederArchivo();
     size_t elegirArchivo();
 };
 
-void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida);
+void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida, ostream* registro = nullptr);
 
 #endif

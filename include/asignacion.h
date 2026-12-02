@@ -34,6 +34,7 @@ struct AccesoBloque {
     uint64_t costo;
 };
 
+uint64_t capacidadEnlazada(uint64_t bloqueBytes, uint64_t bloques);
 void validarGeometriaEnlazada(uint64_t bloqueBytes, uint64_t bloques);
 
 class AsignacionEnlazada {
@@ -49,6 +50,7 @@ private:
     vector<uint32_t> siguientes;
 };
 
+uint64_t capacidadIndexada(uint64_t bloqueBytes, uint64_t bloques);
 void validarGeometriaIndexada(uint64_t bloqueBytes, uint64_t bloques);
 
 class AsignacionIndexada {

@@ -13,6 +13,7 @@ SRCS = src/main.cpp \
        src/asignacion.cpp \
        src/disco.cpp \
        src/estadisticas.cpp \
+       src/registro.cpp \
        src/simulacion.cpp \
        src/terminal.cpp
 

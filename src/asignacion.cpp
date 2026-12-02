@@ -117,6 +117,11 @@ void validarGeometriaEnlazada(uint64_t bloqueBytes, uint64_t bloques) {
     }
 }
 
+uint64_t capacidadEnlazada(uint64_t bloqueBytes, uint64_t bloques) {
+    validarGeometriaEnlazada(bloqueBytes, bloques);
+    return bloques * (bloqueBytes - bytesPuntero);
+}
+
 AsignacionEnlazada::AsignacionEnlazada(Disco& disco) : disco(disco) {
     validarGeometriaEnlazada(disco.getTamanoBloque(), disco.getTotalBloques());
     capacidadUtil = disco.getTamanoBloque() - bytesPuntero;
@@ -192,6 +197,17 @@ void validarGeometriaIndexada(uint64_t bloqueBytes, uint64_t bloques) {
     if (bloques > uint64_t{numeric_limits<uint32_t>::max()} + 1) {
         throw invalid_argument("Los índices del disco exceden las referencias de 32 bits de indexada.");
     }
+}
+
+uint64_t capacidadIndexada(uint64_t bloqueBytes, uint64_t bloques) {
+    validarGeometriaIndexada(bloqueBytes, bloques);
+    if (bloques < 2) {
+        return 0;
+    }
+    const uint64_t entradas = bloqueBytes / bytesPuntero;
+    // Un índice aporta entradas - 1 bloques de datos y el último aporta uno más.
+    const uint64_t indices = 1 + (bloques - 2) / entradas;
+    return (bloques - indices) * bloqueBytes;
 }
 
 AsignacionIndexada::AsignacionIndexada(Disco& disco)

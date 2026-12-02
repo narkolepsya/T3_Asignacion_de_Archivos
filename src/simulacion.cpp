@@ -10,27 +10,83 @@
 #include <optional>
 #include <ostream>
 #include <random>
+#include <sstream>
 #include <stdexcept>
 #include <thread>
 
 using namespace std;
 using namespace std::chrono;
 
+namespace {
+
+constexpr size_t limiteBloquesMapaRegistro = 4096;
+
+const char* describirFallo(ResultadoAsignacion motivo) {
+    return motivo == ResultadoAsignacion::FaltaEspacio ? "falta de espacio total" : "fragmentación externa";
+}
+
+}
+
 Simulacion::Simulacion(Disco& disco, const Configuracion& configuracion,
-                       uint64_t semilla, ostream& salida)
-    : disco(disco), salida(salida), politica(elegirPoliticaContigua(disco.getTotalBloques())),
+                       uint64_t semilla, ostream& salida, ostream* registro)
+    : disco(disco), salida(salida), registro(registro),
+      politica(elegirPoliticaContigua(disco.getTotalBloques())),
       generador(semilla), tamanos(configuracion.minimoBytes, configuracion.maximoBytes) {
-    resumen.registrarFragmentacion(disco);
     if (configuracion.metodo == "enlazada") {
         enlazada.emplace(disco);
-        return;
-    }
-    if (configuracion.metodo == "indexada") {
+    } else if (configuracion.metodo == "indexada") {
         indexada.emplace(disco);
-        return;
     }
-    salida << "Política contigua: " << (politica == PoliticaContigua::BestFit ? "best fit" : "first fit")
-           << endl;
+
+    if (esContigua()) {
+        publicar(politica == PoliticaContigua::BestFit ? "Política contigua: best fit\n"
+                                                      : "Política contigua: first fit\n");
+        resumen.registrarFragmentacion(disco);
+    } else {
+        publicar("Fragmentación externa: N/A (el método puede usar bloques libres separados).\n");
+        resumen.libres = disco.getBloquesLibres();
+    }
+    if (registro) {
+        *registro << "t=0 s | Estado inicial\n";
+        if (disco.getTotalBloques() <= limiteBloquesMapaRegistro) {
+            disco.mostrarDisco(*registro);
+        } else {
+            *registro << "Mapa ASCII omitido: el disco supera " << limiteBloquesMapaRegistro
+                      << " bloques.\n";
+            resumen.mostrarOcupacion(*registro, disco.getTotalBloques());
+        }
+        registro->flush();
+    }
+}
+
+bool Simulacion::esContigua() const {
+    return !enlazada && !indexada;
+}
+
+void Simulacion::publicar(const string& texto) {
+    salida << texto << flush;
+    if (registro) {
+        *registro << texto << flush;
+    }
+}
+
+void Simulacion::registrarEstado() {
+    if (esContigua()) {
+        resumen.registrarFragmentacion(disco);
+    } else {
+        resumen.libres = disco.getBloquesLibres();
+    }
+
+    ostringstream estado;
+    resumen.mostrarOcupacion(estado, disco.getTotalBloques());
+    if (esContigua()) {
+        resumen.mostrarFragmentacion(estado);
+    }
+    publicar(estado.str());
+    if (registro && disco.getTotalBloques() <= limiteBloquesMapaRegistro) {
+        disco.mostrarDisco(*registro);
+        registro->flush();
+    }
 }
 
 seconds Simulacion::proximoEvento() const {
@@ -53,8 +109,10 @@ void Simulacion::avanzarHasta(seconds tiempo) {
             crearArchivo();
             proximaCreacion += seconds{2};
             if (motivo != ResultadoAsignacion::Exito) {
-                resumen.mostrar(salida, disco.getTotalBloques());
-                salida.flush();
+                ostringstream cierre;
+                cierre << "Motivo de cierre: " << describirFallo(motivo) << '\n';
+                resumen.mostrar(cierre, disco.getTotalBloques(), esContigua());
+                publicar(cierre.str());
                 return;
             }
         }
@@ -85,43 +143,44 @@ void Simulacion::crearArchivo() {
         throw;
     }
 
-    salida << "t=" << proximaCreacion.count() << " s | ";
+    ostringstream evento;
+    evento << "t=" << proximaCreacion.count() << " s | ";
     if (motivo != ResultadoAsignacion::Exito) {
-        salida << "No se pudo crear el archivo de " << archivo.getTamanoBytes() << " B: "
-               << (motivo == ResultadoAsignacion::FaltaEspacio ? "falta de espacio total"
-                                                               : "fragmentación externa")
-               << endl;
+        evento << "No se pudo crear el archivo de " << archivo.getTamanoBytes() << " B: "
+               << describirFallo(motivo) << '\n';
         archivos.pop_back();
+        publicar(evento.str());
         return;
     }
 
     ++resumen.creados;
-    resumen.registrarFragmentacion(disco);
     const auto& bloques = archivo.getBloquesAsignados();
-    salida << "Creado archivo " << archivo.getIdArchivo() << " de " << archivo.getTamanoBytes()
+    evento << "Creado archivo " << archivo.getIdArchivo() << " de " << archivo.getTamanoBytes()
            << " B, bloques";
     if (indexada) {
-        salida << " índice:";
+        evento << " índice:";
         for (size_t bloque : bloques) {
             if (indexada->esBloqueIndice(bloque)) {
-                salida << ' ' << bloque;
+                evento << ' ' << bloque;
             }
         }
-        salida << "; bloques de datos:";
+        evento << "; bloques de datos:";
         for (size_t bloque : bloques) {
             if (!indexada->esBloqueIndice(bloque)) {
-                salida << ' ' << bloque;
+                evento << ' ' << bloque;
             }
         }
     } else if (enlazada) {
-        salida << ' ' << bloques.front();
+        evento << ' ' << bloques.front();
         for (size_t indice = 1; indice < bloques.size(); indice++) {
-            salida << " -> " << bloques[indice];
+            evento << " -> " << bloques[indice];
         }
     } else {
-        salida << ' ' << bloques.front() << " a " << bloques.back();
+        evento << ' ' << bloques.front() << " a " << bloques.back();
     }
-    salida << endl;
+    evento << '\n';
+    publicar(evento.str());
+    registrarEstado();
 }
 
 size_t Simulacion::elegirArchivo() {
@@ -146,8 +205,10 @@ void Simulacion::eliminarArchivo() {
     }
     archivos.erase(archivos.begin() + indice);
     ++resumen.eliminados;
-    resumen.registrarFragmentacion(disco);
-    salida << "t=" << proximoMantenimiento.count() << " s | Eliminado archivo " << id << endl;
+    ostringstream evento;
+    evento << "t=" << proximoMantenimiento.count() << " s | Eliminado archivo " << id << '\n';
+    publicar(evento.str());
+    registrarEstado();
 }
 
 void Simulacion::accederArchivo() {
@@ -168,13 +229,15 @@ void Simulacion::accederArchivo() {
     if (acceso) {
         ++resumen.accesos;
         resumen.costoTotal += acceso->costo;
-        salida << "t=" << proximoMantenimiento.count() << " s | Acceso a archivo "
+        ostringstream evento;
+        evento << "t=" << proximoMantenimiento.count() << " s | Acceso a archivo "
                << archivo.getIdArchivo() << ", posición " << posicion << " B, bloque físico "
-               << acceso->bloque << ", costo " << acceso->costo << endl;
+               << acceso->bloque << ", costo " << acceso->costo << '\n';
+        publicar(evento.str());
     }
 }
 
-void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida) {
+void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida, ostream* registro) {
     if (configuracion.metodo == "enlazada" && configuracion.bloqueBytes != 0) {
         validarGeometriaEnlazada(configuracion.bloqueBytes, configuracion.discoBytes / configuracion.bloqueBytes);
     }
@@ -182,7 +245,7 @@ void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida) {
         validarGeometriaIndexada(configuracion.bloqueBytes, configuracion.discoBytes / configuracion.bloqueBytes);
     }
     Disco disco(configuracion.discoBytes, configuracion.bloqueBytes);
-    Simulacion simulacion(disco, configuracion, random_device{}(), salida);
+    Simulacion simulacion(disco, configuracion, random_device{}(), salida, registro);
     const auto inicio = steady_clock::now();
     while (simulacion.resultado() == ResultadoAsignacion::Exito) {
         this_thread::sleep_until(inicio + simulacion.proximoEvento());

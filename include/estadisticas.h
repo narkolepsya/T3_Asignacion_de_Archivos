@@ -20,7 +20,9 @@ struct Estadisticas {
 
     double fragmentacion() const;
     void registrarFragmentacion(const Disco& disco);
-    void mostrar(ostream& salida, size_t totalBloques) const;
+    void mostrarOcupacion(ostream& salida, size_t totalBloques) const;
+    void mostrarFragmentacion(ostream& salida) const;
+    void mostrar(ostream& salida, size_t totalBloques, bool contigua = true) const;
 };
 
 #endif

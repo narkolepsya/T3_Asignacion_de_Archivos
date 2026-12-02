@@ -61,17 +61,21 @@ bool Disco::liberarBloque(size_t indiceBloque) {
 }
 
 void Disco::mostrarDisco() const {
-    cout << "ESTADO DEL DISCO\n";
+    mostrarDisco(cout);
+}
+
+void Disco::mostrarDisco(ostream& salida) const {
+    salida << "ESTADO DEL DISCO\n";
     for (size_t indiceBloque = 0; indiceBloque < bitmap.size(); indiceBloque++) {
-        cout << "[";
+        salida << "[";
         if (bitmap[indiceBloque]) {
-            cout << propietarios[indiceBloque];
+            salida << propietarios[indiceBloque];
         } else {
-            cout << "LIBRE";
+            salida << "LIBRE";
         }
-        cout << "]";
+        salida << "]";
         if ((indiceBloque + 1) % 10 == 0 || indiceBloque + 1 == bitmap.size()) {
-            cout << '\n';
+            salida << '\n';
         }
     }
 }

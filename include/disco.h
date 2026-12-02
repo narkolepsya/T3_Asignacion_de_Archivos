@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iosfwd>
 #include <vector>
 
 using namespace std;
@@ -22,6 +23,7 @@ public:
     bool liberarBloque(size_t indiceBloque);
 
     void mostrarDisco() const;
+    void mostrarDisco(ostream& salida) const;
 
 private:
     uint64_t bloqueBytes;

@@ -1,9 +1,12 @@
 #include "terminal.h"
+#include "asignacion.h"
 
+#include <cctype>
 #include <charconv>
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -19,6 +22,14 @@ string_view recortarEspacios(string_view texto) {
         return {};
     }
     return texto.substr(inicio, texto.find_last_not_of(espacios) - inicio + 1);
+}
+
+string aMinusculas(string_view texto) {
+    string resultado(texto);
+    for (char& caracter : resultado) {
+        caracter = static_cast<char>(tolower(static_cast<unsigned char>(caracter)));
+    }
+    return resultado;
 }
 
 const char* convertirTamano(string_view texto, string_view unidadPorDefecto, uint64_t& bytes) {
@@ -37,18 +48,16 @@ const char* convertirTamano(string_view texto, string_view unidadPorDefecto, uin
         return "el tamaño debe ser mayor que cero.";
     }
 
-    string_view unidad = recortarEspacios(texto.substr(resultado.ptr - texto.data()));
-    if (unidad.empty()) {
-        unidad = unidadPorDefecto;
-    }
+    const string_view sufijo = recortarEspacios(texto.substr(resultado.ptr - texto.data()));
+    const string unidad = aMinusculas(sufijo.empty() ? unidadPorDefecto : sufijo);
     uint64_t factor = 1;
-    if (unidad == "KB") {
+    if (unidad == "kb") {
         factor = 1024;
-    } else if (unidad == "MB") {
+    } else if (unidad == "mb") {
         factor = 1024 * 1024;
-    } else if (unidad == "GB") {
+    } else if (unidad == "gb") {
         factor = 1024 * 1024 * 1024;
-    } else if (unidad != "B") {
+    } else if (unidad != "b") {
         return "unidad o texto inválido. Use B, KB, MB o GB.";
     }
 
@@ -71,38 +80,82 @@ bool pedirTamano(const char* campo, const char* unidad, uint64_t& bytes) {
     return false;
 }
 
+bool pedirBloque(Configuracion& configuracion) {
+    while (pedirTamano("Tamaño de bloque", "KB", configuracion.bloqueBytes)) {
+        if (configuracion.bloqueBytes <= configuracion.discoBytes) {
+            return true;
+        }
+        cout << "Error: el bloque debe caber en el disco.\n";
+    }
+    return false;
+}
+
+bool pedirMetodo(Configuracion& configuracion) {
+    string linea;
+    while (cout << "Método de asignación (contigua, enlazada o indexada): " && getline(cin, linea)) {
+        configuracion.metodo = aMinusculas(recortarEspacios(linea));
+        if (configuracion.metodo == "contigua" || configuracion.metodo == "enlazada" ||
+            configuracion.metodo == "indexada") {
+            if (configuracion.metodo == "enlazada" && configuracion.discoBytes < 5) {
+                cout << "Error: enlazada requiere un disco de al menos 5 B. Elija otro método.\n";
+            } else if (configuracion.metodo == "indexada" && configuracion.discoBytes < 16) {
+                cout << "Error: indexada requiere al menos 16 B para un bloque índice y uno de datos. Elija otro método.\n";
+            } else {
+                return true;
+            }
+        } else {
+            cout << "Error: método de asignación desconocido.\n";
+        }
+    }
+    return false;
+}
+
+uint64_t capacidadArchivo(const Configuracion& configuracion) {
+    const uint64_t bloque = configuracion.bloqueBytes;
+    const uint64_t bloques = configuracion.discoBytes / bloque;
+    if (configuracion.metodo == "enlazada") {
+        return capacidadEnlazada(bloque, bloques);
+    }
+    if (configuracion.metodo == "indexada") {
+        const uint64_t capacidad = capacidadIndexada(bloque, bloques);
+        if (capacidad == 0) {
+            throw invalid_argument("Indexada requiere espacio para un bloque índice y uno de datos.");
+        }
+        return capacidad;
+    }
+    return bloques * bloque;
+}
+
 }
 
 bool leerConfiguracion(Configuracion& configuracion) {
-    if (!pedirTamano("Tamaño del disco", "MB", configuracion.discoBytes)) {
+    if (!pedirTamano("Tamaño del disco", "MB", configuracion.discoBytes) ||
+        !pedirBloque(configuracion) || !pedirMetodo(configuracion)) {
         return false;
     }
-    do {
-        if (!pedirTamano("Tamaño de bloque", "KB", configuracion.bloqueBytes)) {
-            return false;
-        }
-        if (configuracion.bloqueBytes <= configuracion.discoBytes) {
-            break;
-        }
-        cout << "Error: el bloque debe caber en el disco.\n";
-    } while (true);
 
-    string linea;
-    do {
-        cout << "Método de asignación (contigua, enlazada o indexada): ";
-        if (!getline(cin, linea)) {
-            return false;
-        }
-        configuracion.metodo = recortarEspacios(linea);
-        if (configuracion.metodo == "contigua" || configuracion.metodo == "enlazada" || configuracion.metodo == "indexada") {
+    uint64_t capacidad;
+    while (true) {
+        try {
+            capacidad = capacidadArchivo(configuracion);
             break;
+        } catch (const invalid_argument& error) {
+            cout << "Error: " << error.what() << '\n';
+            if (!pedirBloque(configuracion)) {
+                return false;
+            }
         }
-        cout << "Error: método de asignación desconocido.\n";
-    } while (true);
-
-    if (!pedirTamano("Tamaño mínimo de archivo", "KB", configuracion.minimoBytes)) {
-        return false;
     }
+
+    do {
+        if (!pedirTamano("Tamaño mínimo de archivo", "KB", configuracion.minimoBytes)) {
+            return false;
+        }
+        if (configuracion.minimoBytes > capacidad) {
+            cout << "Error: el mínimo supera la capacidad útil del disco vacío (" << capacidad << " B).\n";
+        }
+    } while (configuracion.minimoBytes > capacidad);
+
     while (pedirTamano("Tamaño máximo de archivo", "KB", configuracion.maximoBytes)) {
         if (configuracion.maximoBytes >= configuracion.minimoBytes) {
             return true;
