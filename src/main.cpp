@@ -16,11 +16,7 @@ int main() {
     try {
         cout << "\nMétodo: " << configuracion.metodo << '\n';
         cout << "Rango de archivos: " << configuracion.minimoBytes << " B a " << configuracion.maximoBytes << " B\n";
-        if (configuracion.metodo == "contigua" || configuracion.metodo == "enlazada") {
-            ejecutarSimulacion(configuracion, cout);
-        } else {
-            cout << "Implementación pendiente para asignación " << configuracion.metodo << ".\n";
-        }
+        ejecutarSimulacion(configuracion, cout);
     } catch (const exception& error) {
         cerr << "Error: " << error.what() << '\n';
         return 1;

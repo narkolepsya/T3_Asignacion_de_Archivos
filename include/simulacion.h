@@ -30,6 +30,7 @@ private:
     std::ostream& salida;
     PoliticaContigua politica;
     std::optional<AsignacionEnlazada> enlazada;
+    std::optional<AsignacionIndexada> indexada;
     std::mt19937_64 generador;
     std::uniform_int_distribution<std::uint64_t> tamanos;
     std::vector<Archivo> archivos;

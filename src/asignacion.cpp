@@ -87,6 +87,20 @@ namespace {
 constexpr uint64_t bytesPuntero = 4;
 constexpr uint32_t finCadena = numeric_limits<uint32_t>::max();
 
+void ocuparBloques(Disco& disco, const vector<size_t>& bloques, int idArchivo) {
+    for (size_t bloque : bloques) {
+        if (!disco.ocuparBloque(bloque, idArchivo)) {
+            for (size_t reservado : bloques) {
+                if (reservado == bloque) {
+                    break;
+                }
+                disco.liberarBloque(reservado);
+            }
+            throw logic_error("Un bloque seleccionado dejó de estar disponible.");
+        }
+    }
+}
+
 }
 
 void validarGeometriaEnlazada(uint64_t bloqueBytes, uint64_t bloques) {
@@ -129,17 +143,7 @@ ResultadoAsignacion AsignacionEnlazada::asignar(Archivo& archivo) {
         return ResultadoAsignacion::FaltaEspacio;
     }
 
-    for (size_t bloque : bloques) {
-        if (!disco.ocuparBloque(bloque, archivo.getIdArchivo())) {
-            for (size_t reservado : bloques) {
-                if (reservado == bloque) {
-                    break;
-                }
-                disco.liberarBloque(reservado);
-            }
-            throw logic_error("Un bloque seleccionado dejó de estar disponible.");
-        }
-    }
+    ocuparBloques(disco, bloques, archivo.getIdArchivo());
     for (size_t indice = 0; indice + 1 < bloques.size(); indice++) {
         siguientes[bloques[indice]] = static_cast<uint32_t>(bloques[indice + 1]);
     }
@@ -171,6 +175,113 @@ optional<AccesoBloque> AsignacionEnlazada::localizar(const Archivo& archivo, uin
 void AsignacionEnlazada::liberar(Archivo& archivo) {
     for (size_t bloque : archivo.getBloquesAsignados()) {
         siguientes.at(bloque) = finCadena;
+        disco.liberarBloque(bloque);
+    }
+    archivo.limpiarBloques();
+}
+
+void validarGeometriaIndexada(uint64_t bloqueBytes, uint64_t bloques) {
+    if (bloqueBytes / bytesPuntero < 2) {
+        throw invalid_argument("Indexada requiere bloques que admitan al menos dos referencias de 4 bytes.");
+    }
+    if (bloques > uint64_t{numeric_limits<uint32_t>::max()} + 1) {
+        throw invalid_argument("Los índices del disco exceden las referencias de 32 bits de indexada.");
+    }
+}
+
+AsignacionIndexada::AsignacionIndexada(Disco& disco)
+    : disco(disco), entradasPorIndice(disco.getTamanoBloque() / bytesPuntero) {
+    validarGeometriaIndexada(disco.getTamanoBloque(), disco.getTotalBloques());
+}
+
+ResultadoAsignacion AsignacionIndexada::asignar(Archivo& archivo) {
+    const uint64_t tamanoArchivo = archivo.getTamanoBytes();
+    if (tamanoArchivo == 0 || archivo.getCantidadBloquesAsignados() != 0) {
+        throw invalid_argument("La asignación requiere un archivo nuevo de tamaño positivo.");
+    }
+
+    const uint64_t bloqueBytes = disco.getTamanoBloque();
+    const uint64_t datos = tamanoArchivo / bloqueBytes + (tamanoArchivo % bloqueBytes != 0);
+    // Cada índice adicional aporta entradasPorIndice - 1 referencias a datos.
+    const uint64_t datosRestantes = datos > entradasPorIndice ? datos - entradasPorIndice : 0;
+    const uint64_t capacidadIntermedia = entradasPorIndice - 1;
+    const uint64_t indicesNecesarios = 1 + datosRestantes / capacidadIntermedia +
+                                      (datosRestantes % capacidadIntermedia != 0);
+    const uint64_t total = disco.getTotalBloques();
+    if (datos > total || indicesNecesarios > total - datos) {
+        return ResultadoAsignacion::FaltaEspacio;
+    }
+
+    Archivo asignado(archivo.getIdArchivo(), tamanoArchivo);
+    const uint64_t bloquesNecesarios = datos + indicesNecesarios;
+    for (size_t bloque = 0; bloque < total && asignado.getCantidadBloquesAsignados() < bloquesNecesarios;
+         bloque++) {
+        if (!disco.estaOcupado(bloque)) {
+            asignado.registrarBloque(bloque);
+        }
+    }
+    const auto& bloques = asignado.getBloquesAsignados();
+    if (bloques.size() != bloquesNecesarios) {
+        return ResultadoAsignacion::FaltaEspacio;
+    }
+
+    // Prepara las referencias antes de ocupar bloques, incluidas todas las reservas de memoria.
+    map<size_t, BloqueIndice> nuevosIndices;
+    size_t siguienteDato = static_cast<size_t>(indicesNecesarios);
+    for (size_t indice = 0; indice < indicesNecesarios; indice++) {
+        const bool tieneSucesor = indice + 1 < indicesNecesarios;
+        BloqueIndice tabla{{}, tieneSucesor};
+        const uint64_t cantidadDatos = tieneSucesor ? entradasPorIndice - 1 : bloques.size() - siguienteDato;
+        for (uint64_t entrada = 0; entrada < cantidadDatos; entrada++) {
+            tabla.referencias.push_back(static_cast<uint32_t>(bloques[siguienteDato++]));
+        }
+        if (tieneSucesor) {
+            tabla.referencias.push_back(static_cast<uint32_t>(bloques[indice + 1]));
+        }
+        nuevosIndices.emplace(bloques[indice], move(tabla));
+    }
+
+    ocuparBloques(disco, bloques, archivo.getIdArchivo());
+    indices.merge(nuevosIndices);
+    archivo = move(asignado);
+    return ResultadoAsignacion::Exito;
+}
+
+optional<AccesoBloque> AsignacionIndexada::localizar(const Archivo& archivo, uint64_t posicion) const {
+    const auto& bloques = archivo.getBloquesAsignados();
+    if (posicion >= archivo.getTamanoBytes() || bloques.empty()) {
+        return nullopt;
+    }
+
+    uint64_t bloqueLogico = posicion / disco.getTamanoBloque();
+    uint64_t lecturas = 0;
+    size_t indice = bloques.front();
+    while (true) {
+        const auto encontrado = indices.find(indice);
+        if (encontrado == indices.end()) {
+            return nullopt;
+        }
+        lecturas++;
+        const BloqueIndice& tabla = encontrado->second;
+        const size_t cantidadDatos = tabla.referencias.size() - tabla.tieneSucesor;
+        if (bloqueLogico < cantidadDatos) {
+            return AccesoBloque{tabla.referencias[bloqueLogico], lecturas + 1};
+        }
+        if (!tabla.tieneSucesor) {
+            return nullopt;
+        }
+        bloqueLogico -= cantidadDatos;
+        indice = tabla.referencias.back();
+    }
+}
+
+bool AsignacionIndexada::esBloqueIndice(size_t bloque) const {
+    return indices.count(bloque) != 0;
+}
+
+void AsignacionIndexada::liberar(Archivo& archivo) {
+    for (size_t bloque : archivo.getBloquesAsignados()) {
+        indices.erase(bloque);
         disco.liberarBloque(bloque);
     }
     archivo.limpiarBloques();

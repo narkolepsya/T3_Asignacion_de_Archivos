@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -44,6 +45,27 @@ private:
     Disco& disco;
     std::uint64_t capacidadUtil;
     std::vector<std::uint32_t> siguientes;
+};
+
+void validarGeometriaIndexada(std::uint64_t bloqueBytes, std::uint64_t bloques);
+
+class AsignacionIndexada {
+public:
+    explicit AsignacionIndexada(Disco& disco);
+    ResultadoAsignacion asignar(Archivo& archivo);
+    std::optional<AccesoBloque> localizar(const Archivo& archivo, std::uint64_t posicion) const;
+    bool esBloqueIndice(std::size_t bloque) const;
+    void liberar(Archivo& archivo);
+
+private:
+    struct BloqueIndice {
+        std::vector<std::uint32_t> referencias;
+        bool tieneSucesor;
+    };
+
+    Disco& disco;
+    std::uint64_t entradasPorIndice;
+    std::map<std::size_t, BloqueIndice> indices;
 };
 
 #endif

@@ -22,7 +22,7 @@ La primera creación ocurre en t=2 s y se repite cada 2 s. Los tamaños se elige
 
 En contigua, el acceso traduce una posición en bytes válida a un índice físico. Con los metadatos del archivo en memoria, una búsqueda contigua exitosa cuesta un acceso al bloque de datos. Los bytes de relleno del último bloque quedan fuera del rango válido.
 
-El cierre informa la causa, la utilización por bloques, los archivos creados y eliminados, y el promedio de accesos. La fragmentación se mide al inicio y tras cada creación o eliminación exitosa. El resumen muestra el valor final y el máximo de la corrida. El porcentaje es `100 × (1 − mayor tramo libre / bloques libres)` y vale 0 % sin bloques libres. La asignación indexada está disponible en la configuración y su implementación está pendiente.
+El cierre informa la causa, la utilización por bloques, los archivos creados y eliminados, y el promedio de accesos. La fragmentación se mide al inicio y tras cada creación o eliminación exitosa. El resumen muestra el valor final y el máximo de la corrida. El porcentaje es `100 × (1 − mayor tramo libre / bloques libres)` y vale 0 % sin bloques libres.
 
 ### Ejemplos reproducibles
 
@@ -46,3 +46,17 @@ printf '3840 B\n256 B\nenlazada\n252 B\n252 B\n' | ./main
 ```
 
 La corrida muestra una creación, una eliminación y un acceso en t=30 s. En t=32 s reutiliza el bloque liberado. En t=34 s termina por falta de espacio con 16 creaciones, 1 eliminación, 100 % de utilización y un costo medio de 1.00 lectura por búsqueda.
+
+## Asignación indexada
+
+El asignador reserva bloques de datos con toda su capacidad y bloques índice con referencias físicas de 4 B. El programa exige al menos dos entradas por bloque índice. Cuando hay otro índice en la cadena, la última entrada apunta a él. El último índice puede usar todas sus entradas para datos. Con bloques de 256 B, un índice final admite 64 referencias y uno con sucesor admite 63 referencias a datos.
+
+El acceso sigue la cadena desde el primer índice y cuenta una lectura por cada índice consultado más una por el bloque de datos. La posición debe estar dentro del tamaño real del archivo. Al eliminarlo, el simulador libera ambos tipos de bloque y borra las referencias.
+
+La salida distingue índices y datos, y ambos cuentan para la utilización. El asignador admite bloques separados y la corrida termina por falta de espacio cuando los bloques libres no alcanzan para la reserva completa.
+
+```sh
+printf '7680 B\n256 B\nindexada\n256 B\n256 B\n' | ./main
+```
+
+Cada archivo ocupa un índice y un bloque de datos. En t=30 s se crea un archivo, se elimina otro y se ejecuta un acceso de costo 2. En t=32 s se reutilizan los dos bloques liberados. En t=34 s la corrida termina con 16 creaciones, 1 eliminación y 100 % de utilización.

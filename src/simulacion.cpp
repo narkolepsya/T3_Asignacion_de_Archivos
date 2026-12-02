@@ -24,6 +24,10 @@ Simulacion::Simulacion(Disco& disco, const Configuracion& configuracion,
         enlazada.emplace(disco);
         return;
     }
+    if (configuracion.metodo == "indexada") {
+        indexada.emplace(disco);
+        return;
+    }
     salida << "Política contigua: " << (politica == PoliticaContigua::BestFit ? "best fit" : "first fit")
            << endl;
 }
@@ -68,7 +72,13 @@ void Simulacion::crearArchivo() {
     archivos.emplace_back(static_cast<int>(resumen.creados) + 1, tamanos(generador));
     Archivo& archivo = archivos.back();
     try {
-        motivo = enlazada ? enlazada->asignar(archivo) : asignarContigua(disco, archivo, politica);
+        if (indexada) {
+            motivo = indexada->asignar(archivo);
+        } else if (enlazada) {
+            motivo = enlazada->asignar(archivo);
+        } else {
+            motivo = asignarContigua(disco, archivo, politica);
+        }
     } catch (...) {
         archivos.pop_back();
         throw;
@@ -88,14 +98,27 @@ void Simulacion::crearArchivo() {
     resumen.registrarFragmentacion(disco);
     const auto& bloques = archivo.getBloquesAsignados();
     salida << "Creado archivo " << archivo.getIdArchivo() << " de " << archivo.getTamanoBytes()
-           << " B, bloques ";
-    if (enlazada) {
-        salida << bloques.front();
+           << " B, bloques";
+    if (indexada) {
+        salida << " índice:";
+        for (size_t bloque : bloques) {
+            if (indexada->esBloqueIndice(bloque)) {
+                salida << ' ' << bloque;
+            }
+        }
+        salida << "; bloques de datos:";
+        for (size_t bloque : bloques) {
+            if (!indexada->esBloqueIndice(bloque)) {
+                salida << ' ' << bloque;
+            }
+        }
+    } else if (enlazada) {
+        salida << ' ' << bloques.front();
         for (size_t indice = 1; indice < bloques.size(); indice++) {
             salida << " -> " << bloques[indice];
         }
     } else {
-        salida << bloques.front() << " a " << bloques.back();
+        salida << ' ' << bloques.front() << " a " << bloques.back();
     }
     salida << endl;
 }
@@ -111,7 +134,9 @@ void Simulacion::eliminarArchivo() {
     const size_t indice = elegirArchivo();
     Archivo& archivo = archivos[indice];
     const int id = archivo.getIdArchivo();
-    if (enlazada) {
+    if (indexada) {
+        indexada->liberar(archivo);
+    } else if (enlazada) {
         enlazada->liberar(archivo);
     } else {
         for (size_t bloque : archivo.getBloquesAsignados()) {
@@ -132,7 +157,9 @@ void Simulacion::accederArchivo() {
     const uint64_t posicion = uniform_int_distribution<uint64_t>(
         0, archivo.getTamanoBytes() - 1)(generador);
     optional<AccesoBloque> acceso;
-    if (enlazada) {
+    if (indexada) {
+        acceso = indexada->localizar(archivo, posicion);
+    } else if (enlazada) {
         acceso = enlazada->localizar(archivo, posicion);
     } else if (auto bloque = localizarBloqueContiguo(disco, archivo, posicion)) {
         acceso = AccesoBloque{*bloque, 1};
@@ -149,6 +176,9 @@ void Simulacion::accederArchivo() {
 void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida) {
     if (configuracion.metodo == "enlazada" && configuracion.bloqueBytes != 0) {
         validarGeometriaEnlazada(configuracion.bloqueBytes, configuracion.discoBytes / configuracion.bloqueBytes);
+    }
+    if (configuracion.metodo == "indexada" && configuracion.bloqueBytes != 0) {
+        validarGeometriaIndexada(configuracion.bloqueBytes, configuracion.discoBytes / configuracion.bloqueBytes);
     }
     Disco disco(configuracion.discoBytes, configuracion.bloqueBytes);
     Simulacion simulacion(disco, configuracion, random_device{}(), salida);
