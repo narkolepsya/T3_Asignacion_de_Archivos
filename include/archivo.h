@@ -15,7 +15,7 @@ public:
     uint64_t getTamanoBytes() const;
     size_t getCantidadBloquesAsignados() const;
 
-    vector<size_t> getBloquesAsignados() const;
+    const vector<size_t>& getBloquesAsignados() const;
 
     void RegistrarBloque(size_t numeroBloque);
     void LimpiarBloques();

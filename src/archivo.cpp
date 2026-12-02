@@ -16,7 +16,7 @@ size_t Archivo::getCantidadBloquesAsignados() const {
     return bloquesAsignados.size();
 }
 
-vector<size_t> Archivo::getBloquesAsignados() const {
+const vector<size_t>& Archivo::getBloquesAsignados() const {
     return bloquesAsignados;
 }
 
