@@ -8,22 +8,22 @@
 using namespace std;
 
 class Archivo {
-    private:
-        int id_archivo;
-        uint64_t tamano_bytes;
-        vector<size_t> bloques_asignados;
+public:
+    Archivo(int idArchivo, uint64_t tamanoBytes);
 
-    public:
-        Archivo(int id_archivo, uint64_t tamano_bytes);
+    int getIdArchivo() const;
+    uint64_t getTamanoBytes() const;
+    size_t getCantidadBloquesAsignados() const;
 
-        int getIdArchivo() const;
-        uint64_t getTamanoBytes() const;
-        size_t getCantidadBloquesAsignados() const;
+    vector<size_t> getBloquesAsignados() const;
 
-        vector<size_t> getBloquesAsignados() const;
+    void RegistrarBloque(size_t numeroBloque);
+    void LimpiarBloques();
 
-        void RegistrarBloque(size_t numero_bloque);
-        void LimpiarBloques();
+private:
+    int idArchivo;
+    uint64_t tamanoBytes;
+    vector<size_t> bloquesAsignados;
 };
 
 #endif

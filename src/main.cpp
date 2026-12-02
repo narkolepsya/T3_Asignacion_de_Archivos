@@ -1,5 +1,5 @@
-#include "../include/disco.h"
-#include "../include/terminal.h"
+#include "disco.h"
+#include "terminal.h"
 
 #include <iostream>
 #include <new>
@@ -15,10 +15,10 @@ int main() {
     }
 
     try {
-        Disco disco(config.disco_bytes, config.bloque_bytes);
+        Disco disco(config.discoBytes, config.bloqueBytes);
         cout << "\nINFORMACION DEL DISCO\n";
         cout << "Método: " << config.metodo << '\n';
-        cout << "Rango de archivos: " << config.minimo_bytes << " B a " << config.maximo_bytes << " B\n";
+        cout << "Rango de archivos: " << config.minimoBytes << " B a " << config.maximoBytes << " B\n";
         cout << "Bloques totales: " << disco.getTotalBloques() << '\n';
         cout << "Bloques libres: " << disco.getBloquesLibres() << '\n';
         cout << "Bloques ocupados: " << disco.getBloquesOcupados() << '\n';

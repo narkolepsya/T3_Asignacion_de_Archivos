@@ -1,4 +1,4 @@
-#include "../include/terminal.h"
+#include "terminal.h"
 
 #include <charconv>
 #include <iostream>
@@ -17,7 +17,7 @@ string_view recortar(string_view texto) {
     return texto.substr(inicio, texto.find_last_not_of(espacios) - inicio + 1);
 }
 
-const char* convertirTamano(string_view texto, string_view unidad_defecto, uint64_t& bytes) {
+const char* convertirTamano(string_view texto, string_view unidadPorDefecto, uint64_t& bytes) {
     texto = recortar(texto);
     if (texto.empty() || texto.front() < '0' || texto.front() > '9') {
         return "ingrese un entero positivo, por ejemplo 256 KB.";
@@ -35,7 +35,7 @@ const char* convertirTamano(string_view texto, string_view unidad_defecto, uint6
 
     auto unidad = recortar(texto.substr(resultado.ptr - texto.data()));
     if (unidad.empty()) {
-        unidad = unidad_defecto;
+        unidad = unidadPorDefecto;
     }
     uint64_t factor = 1;
     if (unidad == "KB") {
@@ -69,14 +69,14 @@ bool pedirTamano(const char* campo, const char* unidad, uint64_t& bytes) {
 }
 
 bool leerConfiguracion(Configuracion& config) {
-    if (!pedirTamano("Tamaño del disco", "MB", config.disco_bytes)) {
+    if (!pedirTamano("Tamaño del disco", "MB", config.discoBytes)) {
         return false;
     }
     do {
-        if (!pedirTamano("Tamaño de bloque", "KB", config.bloque_bytes)) {
+        if (!pedirTamano("Tamaño de bloque", "KB", config.bloqueBytes)) {
             return false;
         }
-        if (config.bloque_bytes <= config.disco_bytes) {
+        if (config.bloqueBytes <= config.discoBytes) {
             break;
         }
         cout << "Error: el bloque debe caber en el disco.\n";
@@ -95,11 +95,11 @@ bool leerConfiguracion(Configuracion& config) {
         cout << "Error: método de asignación desconocido.\n";
     } while (true);
 
-    if (!pedirTamano("Tamaño mínimo de archivo", "KB", config.minimo_bytes)) {
+    if (!pedirTamano("Tamaño mínimo de archivo", "KB", config.minimoBytes)) {
         return false;
     }
-    while (pedirTamano("Tamaño máximo de archivo", "KB", config.maximo_bytes)) {
-        if (config.maximo_bytes >= config.minimo_bytes) {
+    while (pedirTamano("Tamaño máximo de archivo", "KB", config.maximoBytes)) {
+        if (config.maximoBytes >= config.minimoBytes) {
             return true;
         }
         cout << "Error: el máximo debe ser mayor o igual al mínimo.\n";

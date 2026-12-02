@@ -5,11 +5,11 @@
 #include <string>
 
 struct Configuracion {
-    std::uint64_t disco_bytes;
-    std::uint64_t bloque_bytes;
+    std::uint64_t discoBytes;
+    std::uint64_t bloqueBytes;
     std::string metodo;
-    std::uint64_t minimo_bytes;
-    std::uint64_t maximo_bytes;
+    std::uint64_t minimoBytes;
+    std::uint64_t maximoBytes;
 };
 
 bool leerConfiguracion(Configuracion& config);

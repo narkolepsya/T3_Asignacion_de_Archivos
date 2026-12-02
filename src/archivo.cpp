@@ -1,29 +1,29 @@
-#include "../include/archivo.h"
+#include "archivo.h"
 
-Archivo::Archivo(int id_archivo, uint64_t tamano_bytes)
-    : id_archivo(id_archivo), tamano_bytes(tamano_bytes) {
+Archivo::Archivo(int idArchivo, uint64_t tamanoBytes)
+    : idArchivo(idArchivo), tamanoBytes(tamanoBytes) {
 }
 
 int Archivo::getIdArchivo() const {
-    return id_archivo;
+    return idArchivo;
 }
 
 uint64_t Archivo::getTamanoBytes() const {
-    return tamano_bytes;
+    return tamanoBytes;
 }
 
 size_t Archivo::getCantidadBloquesAsignados() const {
-    return bloques_asignados.size();
+    return bloquesAsignados.size();
 }
 
 vector<size_t> Archivo::getBloquesAsignados() const {
-    return bloques_asignados;
+    return bloquesAsignados;
 }
 
-void Archivo::RegistrarBloque(size_t numero_bloque) {
-    bloques_asignados.push_back(numero_bloque);
+void Archivo::RegistrarBloque(size_t numeroBloque) {
+    bloquesAsignados.push_back(numeroBloque);
 }
 
 void Archivo::LimpiarBloques() {
-    bloques_asignados.clear();
+    bloquesAsignados.clear();
 }
