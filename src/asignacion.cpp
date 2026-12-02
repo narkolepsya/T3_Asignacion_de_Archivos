@@ -2,9 +2,14 @@
 #include "archivo.h"
 #include "disco.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <map>
+#include <optional>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 PoliticaContigua elegirPoliticaContigua(size_t bloques) {
     constexpr size_t umbralBestFit = 4096;

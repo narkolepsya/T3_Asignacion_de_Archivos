@@ -1,5 +1,9 @@
 #include "archivo.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 Archivo::Archivo(int idArchivo, uint64_t tamanoBytes)
     : idArchivo(idArchivo), tamanoBytes(tamanoBytes) {
 }

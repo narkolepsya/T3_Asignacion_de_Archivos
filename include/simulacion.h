@@ -13,38 +13,40 @@
 #include <random>
 #include <vector>
 
+using namespace std;
+
 class Disco;
 struct Configuracion;
 
 class Simulacion {
 public:
-    Simulacion(Disco& disco, const Configuracion& configuracion, std::uint64_t semilla,
-               std::ostream& salida);
-    std::chrono::seconds proximoEvento() const;
-    void avanzarHasta(std::chrono::seconds tiempo);
+    Simulacion(Disco& disco, const Configuracion& configuracion, uint64_t semilla,
+               ostream& salida);
+    chrono::seconds proximoEvento() const;
+    void avanzarHasta(chrono::seconds tiempo);
     ResultadoAsignacion resultado() const;
     const Estadisticas& estadisticas() const;
 
 private:
     Disco& disco;
-    std::ostream& salida;
+    ostream& salida;
     PoliticaContigua politica;
-    std::optional<AsignacionEnlazada> enlazada;
-    std::optional<AsignacionIndexada> indexada;
-    std::mt19937_64 generador;
-    std::uniform_int_distribution<std::uint64_t> tamanos;
-    std::vector<Archivo> archivos;
+    optional<AsignacionEnlazada> enlazada;
+    optional<AsignacionIndexada> indexada;
+    mt19937_64 generador;
+    uniform_int_distribution<uint64_t> tamanos;
+    vector<Archivo> archivos;
     Estadisticas resumen;
     ResultadoAsignacion motivo = ResultadoAsignacion::Exito;
-    std::chrono::seconds proximaCreacion{2};
-    std::chrono::seconds proximoMantenimiento{30};
+    chrono::seconds proximaCreacion{2};
+    chrono::seconds proximoMantenimiento{30};
 
     void crearArchivo();
     void eliminarArchivo();
     void accederArchivo();
-    std::size_t elegirArchivo();
+    size_t elegirArchivo();
 };
 
-void ejecutarSimulacion(const Configuracion& configuracion, std::ostream& salida);
+void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida);
 
 #endif

@@ -2,6 +2,7 @@
 #include "disco.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <iomanip>
 #include <ostream>
 #include <sstream>
@@ -42,7 +43,7 @@ void Estadisticas::mostrar(std::ostream& salida, size_t totalBloques) const {
         resumen << "Sin accesos exitosos.\n";
     } else {
         resumen << "Promedio de accesos a bloques: " << static_cast<double>(costoTotal) / accesos
-                << " (" << accesos << " búsquedas exitosas)\n";
+                << " (" << accesos << (accesos == 1 ? " búsqueda exitosa)" : " búsquedas exitosas)") << '\n';
     }
     salida << resumen.str();
 }

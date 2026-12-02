@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <string>
 
+using namespace std;
+
 struct Configuracion {
-    std::uint64_t discoBytes;
-    std::uint64_t bloqueBytes;
-    std::string metodo;
-    std::uint64_t minimoBytes;
-    std::uint64_t maximoBytes;
+    uint64_t discoBytes;
+    uint64_t bloqueBytes;
+    string metodo;
+    uint64_t minimoBytes;
+    uint64_t maximoBytes;
 };
 
 bool leerConfiguracion(Configuracion& configuracion);

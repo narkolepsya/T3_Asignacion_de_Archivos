@@ -1,10 +1,12 @@
 #include "terminal.h"
 
 #include <charconv>
+#include <cstdint>
 #include <iostream>
 #include <limits>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 using namespace std;
 

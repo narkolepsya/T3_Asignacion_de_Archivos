@@ -7,6 +7,8 @@
 #include <optional>
 #include <vector>
 
+using namespace std;
+
 class Archivo;
 class Disco;
 
@@ -21,51 +23,51 @@ enum class PoliticaContigua {
     BestFit
 };
 
-PoliticaContigua elegirPoliticaContigua(std::size_t bloques);
+PoliticaContigua elegirPoliticaContigua(size_t bloques);
 ResultadoAsignacion asignarContigua(Disco& disco, Archivo& archivo,
                                     PoliticaContigua politica = PoliticaContigua::FirstFit);
-std::optional<std::size_t> localizarBloqueContiguo(const Disco& disco, const Archivo& archivo,
-                                                   std::uint64_t posicion);
+optional<size_t> localizarBloqueContiguo(const Disco& disco, const Archivo& archivo,
+                                                   uint64_t posicion);
 
 struct AccesoBloque {
-    std::size_t bloque;
-    std::uint64_t costo;
+    size_t bloque;
+    uint64_t costo;
 };
 
-void validarGeometriaEnlazada(std::uint64_t bloqueBytes, std::uint64_t bloques);
+void validarGeometriaEnlazada(uint64_t bloqueBytes, uint64_t bloques);
 
 class AsignacionEnlazada {
 public:
     explicit AsignacionEnlazada(Disco& disco);
     ResultadoAsignacion asignar(Archivo& archivo);
-    std::optional<AccesoBloque> localizar(const Archivo& archivo, std::uint64_t posicion) const;
+    optional<AccesoBloque> localizar(const Archivo& archivo, uint64_t posicion) const;
     void liberar(Archivo& archivo);
 
 private:
     Disco& disco;
-    std::uint64_t capacidadUtil;
-    std::vector<std::uint32_t> siguientes;
+    uint64_t capacidadUtil;
+    vector<uint32_t> siguientes;
 };
 
-void validarGeometriaIndexada(std::uint64_t bloqueBytes, std::uint64_t bloques);
+void validarGeometriaIndexada(uint64_t bloqueBytes, uint64_t bloques);
 
 class AsignacionIndexada {
 public:
     explicit AsignacionIndexada(Disco& disco);
     ResultadoAsignacion asignar(Archivo& archivo);
-    std::optional<AccesoBloque> localizar(const Archivo& archivo, std::uint64_t posicion) const;
-    bool esBloqueIndice(std::size_t bloque) const;
+    optional<AccesoBloque> localizar(const Archivo& archivo, uint64_t posicion) const;
+    bool esBloqueIndice(size_t bloque) const;
     void liberar(Archivo& archivo);
 
 private:
     struct BloqueIndice {
-        std::vector<std::uint32_t> referencias;
+        vector<uint32_t> referencias;
         bool tieneSucesor;
     };
 
     Disco& disco;
-    std::uint64_t entradasPorIndice;
-    std::map<std::size_t, BloqueIndice> indices;
+    uint64_t entradasPorIndice;
+    map<size_t, BloqueIndice> indices;
 };
 
 #endif
