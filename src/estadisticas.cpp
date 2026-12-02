@@ -37,7 +37,8 @@ void Estadisticas::mostrar(std::ostream& salida, size_t totalBloques) const {
             << "Archivos creados: " << creados << '\n'
             << "Archivos eliminados: " << eliminados << '\n'
             << "Fragmentación externa: " << fragmentacion() << " % (" << libres
-            << " libres, mayor tramo " << mayorTramo << ")\n"
+            << (libres == 1 ? " bloque libre" : " bloques libres")
+            << ", mayor tramo " << mayorTramo << ")\n"
             << "Fragmentación externa máxima: " << fragmentacionMaxima << " %\n";
     if (accesos == 0) {
         resumen << "Sin accesos exitosos.\n";
