@@ -17,8 +17,8 @@ public:
 
     const vector<size_t>& getBloquesAsignados() const;
 
-    void RegistrarBloque(size_t numeroBloque);
-    void LimpiarBloques();
+    void registrarBloque(size_t numeroBloque);
+    void limpiarBloques();
 
 private:
     int idArchivo;

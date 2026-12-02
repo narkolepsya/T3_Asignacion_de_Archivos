@@ -20,10 +20,10 @@ const vector<size_t>& Archivo::getBloquesAsignados() const {
     return bloquesAsignados;
 }
 
-void Archivo::RegistrarBloque(size_t numeroBloque) {
+void Archivo::registrarBloque(size_t numeroBloque) {
     bloquesAsignados.push_back(numeroBloque);
 }
 
-void Archivo::LimpiarBloques() {
+void Archivo::limpiarBloques() {
     bloquesAsignados.clear();
 }

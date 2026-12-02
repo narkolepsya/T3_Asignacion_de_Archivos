@@ -13,13 +13,14 @@ double Estadisticas::fragmentacion() const {
 void Estadisticas::registrarFragmentacion(const Disco& disco) {
     libres = 0;
     mayorTramo = 0;
-    size_t tramo = 0;
+    size_t tramoActual = 0;
     for (size_t indice = 0; indice < disco.getTotalBloques(); indice++) {
         if (disco.estaOcupado(indice)) {
-            tramo = 0;
+            tramoActual = 0;
         } else {
-            ++libres;
-            mayorTramo = std::max(mayorTramo, ++tramo);
+            libres++;
+            tramoActual++;
+            mayorTramo = std::max(mayorTramo, tramoActual);
         }
     }
     fragmentacionMaxima = std::max(fragmentacionMaxima, fragmentacion());

@@ -12,6 +12,6 @@ struct Configuracion {
     std::uint64_t maximoBytes;
 };
 
-bool leerConfiguracion(Configuracion& config);
+bool leerConfiguracion(Configuracion& configuracion);
 
 #endif

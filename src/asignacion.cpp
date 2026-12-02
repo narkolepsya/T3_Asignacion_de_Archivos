@@ -2,6 +2,7 @@
 #include "archivo.h"
 #include "disco.h"
 
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -15,9 +16,9 @@ ResultadoAsignacion asignarContigua(Disco& disco, Archivo& archivo, PoliticaCont
         throw invalid_argument("La asignación requiere un archivo nuevo de tamaño positivo.");
     }
 
-    const uint64_t tamano = archivo.getTamanoBytes();
+    const uint64_t tamanoArchivo = archivo.getTamanoBytes();
     const uint64_t bloqueBytes = disco.getTamanoBloque();
-    const uint64_t necesarios = tamano / bloqueBytes + (tamano % bloqueBytes != 0);
+    const uint64_t bloquesNecesarios = tamanoArchivo / bloqueBytes + (tamanoArchivo % bloqueBytes != 0);
 
     size_t libres = 0;
     size_t longitud = 0;
@@ -31,7 +32,7 @@ ResultadoAsignacion asignarContigua(Disco& disco, Archivo& archivo, PoliticaCont
         }
         ++libres;
         ++longitud;
-        if (longitud < necesarios) {
+        if (longitud < bloquesNecesarios) {
             continue;
         }
 
@@ -49,14 +50,14 @@ ResultadoAsignacion asignarContigua(Disco& disco, Archivo& archivo, PoliticaCont
     }
 
     if (mejorLongitud == 0) {
-        return libres < necesarios ? ResultadoAsignacion::FaltaEspacio
+        return libres < bloquesNecesarios ? ResultadoAsignacion::FaltaEspacio
                                   : ResultadoAsignacion::FragmentacionExterna;
     }
 
-    const size_t fin = inicio + static_cast<size_t>(necesarios);
-    Archivo asignado(archivo.getIdArchivo(), tamano);
+    const size_t fin = inicio + static_cast<size_t>(bloquesNecesarios);
+    Archivo asignado(archivo.getIdArchivo(), tamanoArchivo);
     for (size_t bloque = inicio; bloque < fin; bloque++) {
-        asignado.RegistrarBloque(bloque);
+        asignado.registrarBloque(bloque);
     }
 
     for (size_t bloque = inicio; bloque < fin; bloque++) {
@@ -79,4 +80,98 @@ optional<size_t> localizarBloqueContiguo(const Disco& disco, const Archivo& arch
         return nullopt;
     }
     return archivo.getBloquesAsignados().front() + static_cast<size_t>(desplazamiento);
+}
+
+namespace {
+
+constexpr uint64_t bytesPuntero = 4;
+constexpr uint32_t finCadena = numeric_limits<uint32_t>::max();
+
+}
+
+void validarGeometriaEnlazada(uint64_t bloqueBytes, uint64_t bloques) {
+    if (bloqueBytes <= bytesPuntero) {
+        throw invalid_argument("Enlazada requiere bloques de más de 4 bytes.");
+    }
+    if (bloques > finCadena) {
+        throw invalid_argument("Los índices del disco exceden los punteros de 32 bits de enlazada.");
+    }
+}
+
+AsignacionEnlazada::AsignacionEnlazada(Disco& disco) : disco(disco) {
+    validarGeometriaEnlazada(disco.getTamanoBloque(), disco.getTotalBloques());
+    capacidadUtil = disco.getTamanoBloque() - bytesPuntero;
+    siguientes.resize(disco.getTotalBloques(), finCadena);
+}
+
+ResultadoAsignacion AsignacionEnlazada::asignar(Archivo& archivo) {
+    const uint64_t tamanoArchivo = archivo.getTamanoBytes();
+    if (tamanoArchivo == 0 || archivo.getCantidadBloquesAsignados() != 0) {
+        throw invalid_argument("La asignación requiere un archivo nuevo de tamaño positivo.");
+    }
+    const uint64_t bloquesNecesarios = tamanoArchivo / capacidadUtil + (tamanoArchivo % capacidadUtil != 0);
+    if (bloquesNecesarios > disco.getTotalBloques()) {
+        return ResultadoAsignacion::FaltaEspacio;
+    }
+
+    // Reúne los bloques libres antes de modificar el disco.
+    Archivo asignado(archivo.getIdArchivo(), tamanoArchivo);
+    for (size_t indice = 0; indice < disco.getTotalBloques(); indice++) {
+        if (!disco.estaOcupado(indice)) {
+            asignado.registrarBloque(indice);
+            if (asignado.getCantidadBloquesAsignados() == bloquesNecesarios) {
+                break;
+            }
+        }
+    }
+    const auto& bloques = asignado.getBloquesAsignados();
+    if (bloques.size() != bloquesNecesarios) {
+        return ResultadoAsignacion::FaltaEspacio;
+    }
+
+    for (size_t bloque : bloques) {
+        if (!disco.ocuparBloque(bloque, archivo.getIdArchivo())) {
+            for (size_t reservado : bloques) {
+                if (reservado == bloque) {
+                    break;
+                }
+                disco.liberarBloque(reservado);
+            }
+            throw logic_error("Un bloque seleccionado dejó de estar disponible.");
+        }
+    }
+    for (size_t indice = 0; indice + 1 < bloques.size(); indice++) {
+        siguientes[bloques[indice]] = static_cast<uint32_t>(bloques[indice + 1]);
+    }
+    siguientes[bloques.back()] = finCadena;
+    archivo = move(asignado);
+    return ResultadoAsignacion::Exito;
+}
+
+optional<AccesoBloque> AsignacionEnlazada::localizar(const Archivo& archivo, uint64_t posicion) const {
+    const auto& bloques = archivo.getBloquesAsignados();
+    if (posicion >= archivo.getTamanoBytes() || bloques.empty()) {
+        return nullopt;
+    }
+
+    size_t bloque = bloques.front();
+    const uint64_t pasos = posicion / capacidadUtil;
+    for (uint64_t paso = 0; paso <= pasos; paso++) {
+        if (bloque >= siguientes.size() || !disco.estaOcupado(bloque)) {
+            return nullopt;
+        }
+        if (paso == pasos) {
+            return AccesoBloque{bloque, paso + 1};
+        }
+        bloque = siguientes[bloque];
+    }
+    return nullopt;
+}
+
+void AsignacionEnlazada::liberar(Archivo& archivo) {
+    for (size_t bloque : archivo.getBloquesAsignados()) {
+        siguientes.at(bloque) = finCadena;
+        disco.liberarBloque(bloque);
+    }
+    archivo.limpiarBloques();
 }

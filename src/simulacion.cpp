@@ -3,38 +3,47 @@
 #include "terminal.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <optional>
 #include <ostream>
+#include <random>
 #include <stdexcept>
 #include <thread>
 
 using namespace std;
 using namespace std::chrono;
 
-SimulacionContigua::SimulacionContigua(Disco& disco, const Configuracion& config,
-                                       uint64_t semilla, ostream& salida)
+Simulacion::Simulacion(Disco& disco, const Configuracion& configuracion,
+                       uint64_t semilla, ostream& salida)
     : disco(disco), salida(salida), politica(elegirPoliticaContigua(disco.getTotalBloques())),
-      generador(semilla), tamanos(config.minimoBytes, config.maximoBytes) {
+      generador(semilla), tamanos(configuracion.minimoBytes, configuracion.maximoBytes) {
     resumen.registrarFragmentacion(disco);
+    if (configuracion.metodo == "enlazada") {
+        enlazada.emplace(disco);
+        return;
+    }
     salida << "Política contigua: " << (politica == PoliticaContigua::BestFit ? "best fit" : "first fit")
            << endl;
 }
 
-seconds SimulacionContigua::proximoEvento() const {
+seconds Simulacion::proximoEvento() const {
     return min(proximaCreacion, proximoMantenimiento);
 }
 
-ResultadoAsignacion SimulacionContigua::resultado() const {
+ResultadoAsignacion Simulacion::resultado() const {
     return motivo;
 }
 
-const Estadisticas& SimulacionContigua::estadisticas() const {
+const Estadisticas& Simulacion::estadisticas() const {
     return resumen;
 }
 
-void SimulacionContigua::avanzarHasta(seconds tiempo) {
+void Simulacion::avanzarHasta(seconds tiempo) {
     while (motivo == ResultadoAsignacion::Exito && proximoEvento() <= tiempo) {
         const seconds evento = proximoEvento();
+        // Las creaciones tienen prioridad cuando coinciden los vencimientos.
         if (evento == proximaCreacion) {
             crearArchivo();
             proximaCreacion += seconds{2};
@@ -52,14 +61,14 @@ void SimulacionContigua::avanzarHasta(seconds tiempo) {
     }
 }
 
-void SimulacionContigua::crearArchivo() {
+void Simulacion::crearArchivo() {
     if (resumen.creados == numeric_limits<int>::max()) {
         throw overflow_error("Se agotaron los ID de archivo.");
     }
     archivos.emplace_back(static_cast<int>(resumen.creados) + 1, tamanos(generador));
     Archivo& archivo = archivos.back();
     try {
-        motivo = asignarContigua(disco, archivo, politica);
+        motivo = enlazada ? enlazada->asignar(archivo) : asignarContigua(disco, archivo, politica);
     } catch (...) {
         archivos.pop_back();
         throw;
@@ -79,22 +88,35 @@ void SimulacionContigua::crearArchivo() {
     resumen.registrarFragmentacion(disco);
     const auto& bloques = archivo.getBloquesAsignados();
     salida << "Creado archivo " << archivo.getIdArchivo() << " de " << archivo.getTamanoBytes()
-           << " B, bloques " << bloques.front() << " a " << bloques.back() << endl;
+           << " B, bloques ";
+    if (enlazada) {
+        salida << bloques.front();
+        for (size_t indice = 1; indice < bloques.size(); indice++) {
+            salida << " -> " << bloques[indice];
+        }
+    } else {
+        salida << bloques.front() << " a " << bloques.back();
+    }
+    salida << endl;
 }
 
-size_t SimulacionContigua::elegirArchivo() {
+size_t Simulacion::elegirArchivo() {
     return uniform_int_distribution<size_t>(0, archivos.size() - 1)(generador);
 }
 
-void SimulacionContigua::eliminarArchivo() {
+void Simulacion::eliminarArchivo() {
     if (archivos.empty()) {
         return;
     }
     const size_t indice = elegirArchivo();
-    const Archivo& archivo = archivos[indice];
+    Archivo& archivo = archivos[indice];
     const int id = archivo.getIdArchivo();
-    for (size_t bloque : archivo.getBloquesAsignados()) {
-        disco.liberarBloque(bloque);
+    if (enlazada) {
+        enlazada->liberar(archivo);
+    } else {
+        for (size_t bloque : archivo.getBloquesAsignados()) {
+            disco.liberarBloque(bloque);
+        }
     }
     archivos.erase(archivos.begin() + indice);
     ++resumen.eliminados;
@@ -102,26 +124,34 @@ void SimulacionContigua::eliminarArchivo() {
     salida << "t=" << proximoMantenimiento.count() << " s | Eliminado archivo " << id << endl;
 }
 
-void SimulacionContigua::accederArchivo() {
+void Simulacion::accederArchivo() {
     if (archivos.empty()) {
         return;
     }
     const Archivo& archivo = archivos[elegirArchivo()];
     const uint64_t posicion = uniform_int_distribution<uint64_t>(
         0, archivo.getTamanoBytes() - 1)(generador);
-    if (auto bloque = localizarBloqueContiguo(disco, archivo, posicion)) {
-        constexpr uint64_t costo = 1;
+    optional<AccesoBloque> acceso;
+    if (enlazada) {
+        acceso = enlazada->localizar(archivo, posicion);
+    } else if (auto bloque = localizarBloqueContiguo(disco, archivo, posicion)) {
+        acceso = AccesoBloque{*bloque, 1};
+    }
+    if (acceso) {
         ++resumen.accesos;
-        resumen.costoTotal += costo;
+        resumen.costoTotal += acceso->costo;
         salida << "t=" << proximoMantenimiento.count() << " s | Acceso a archivo "
                << archivo.getIdArchivo() << ", posición " << posicion << " B, bloque físico "
-               << *bloque << ", costo " << costo << endl;
+               << acceso->bloque << ", costo " << acceso->costo << endl;
     }
 }
 
-void ejecutarSimulacionContigua(const Configuracion& config, ostream& salida) {
-    Disco disco(config.discoBytes, config.bloqueBytes);
-    SimulacionContigua simulacion(disco, config, random_device{}(), salida);
+void ejecutarSimulacion(const Configuracion& configuracion, ostream& salida) {
+    if (configuracion.metodo == "enlazada" && configuracion.bloqueBytes != 0) {
+        validarGeometriaEnlazada(configuracion.bloqueBytes, configuracion.discoBytes / configuracion.bloqueBytes);
+    }
+    Disco disco(configuracion.discoBytes, configuracion.bloqueBytes);
+    Simulacion simulacion(disco, configuracion, random_device{}(), salida);
     const auto inicio = steady_clock::now();
     while (simulacion.resultado() == ResultadoAsignacion::Exito) {
         this_thread::sleep_until(inicio + simulacion.proximoEvento());

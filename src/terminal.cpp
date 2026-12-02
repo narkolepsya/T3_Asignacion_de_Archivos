@@ -3,12 +3,14 @@
 #include <charconv>
 #include <iostream>
 #include <limits>
+#include <string>
 #include <string_view>
 
 using namespace std;
 
 namespace {
-string_view recortar(string_view texto) {
+
+string_view recortarEspacios(string_view texto) {
     const char* espacios = " \t\r\n\f\v";
     auto inicio = texto.find_first_not_of(espacios);
     if (inicio == string_view::npos) {
@@ -18,7 +20,7 @@ string_view recortar(string_view texto) {
 }
 
 const char* convertirTamano(string_view texto, string_view unidadPorDefecto, uint64_t& bytes) {
-    texto = recortar(texto);
+    texto = recortarEspacios(texto);
     if (texto.empty() || texto.front() < '0' || texto.front() > '9') {
         return "ingrese un entero positivo, por ejemplo 256 KB.";
     }
@@ -33,7 +35,7 @@ const char* convertirTamano(string_view texto, string_view unidadPorDefecto, uin
         return "el tamaño debe ser mayor que cero.";
     }
 
-    auto unidad = recortar(texto.substr(resultado.ptr - texto.data()));
+    string_view unidad = recortarEspacios(texto.substr(resultado.ptr - texto.data()));
     if (unidad.empty()) {
         unidad = unidadPorDefecto;
     }
@@ -66,17 +68,18 @@ bool pedirTamano(const char* campo, const char* unidad, uint64_t& bytes) {
     }
     return false;
 }
+
 }
 
-bool leerConfiguracion(Configuracion& config) {
-    if (!pedirTamano("Tamaño del disco", "MB", config.discoBytes)) {
+bool leerConfiguracion(Configuracion& configuracion) {
+    if (!pedirTamano("Tamaño del disco", "MB", configuracion.discoBytes)) {
         return false;
     }
     do {
-        if (!pedirTamano("Tamaño de bloque", "KB", config.bloqueBytes)) {
+        if (!pedirTamano("Tamaño de bloque", "KB", configuracion.bloqueBytes)) {
             return false;
         }
-        if (config.bloqueBytes <= config.discoBytes) {
+        if (configuracion.bloqueBytes <= configuracion.discoBytes) {
             break;
         }
         cout << "Error: el bloque debe caber en el disco.\n";
@@ -88,18 +91,18 @@ bool leerConfiguracion(Configuracion& config) {
         if (!getline(cin, linea)) {
             return false;
         }
-        config.metodo = recortar(linea);
-        if (config.metodo == "contigua" || config.metodo == "enlazada" || config.metodo == "indexada") {
+        configuracion.metodo = recortarEspacios(linea);
+        if (configuracion.metodo == "contigua" || configuracion.metodo == "enlazada" || configuracion.metodo == "indexada") {
             break;
         }
         cout << "Error: método de asignación desconocido.\n";
     } while (true);
 
-    if (!pedirTamano("Tamaño mínimo de archivo", "KB", config.minimoBytes)) {
+    if (!pedirTamano("Tamaño mínimo de archivo", "KB", configuracion.minimoBytes)) {
         return false;
     }
-    while (pedirTamano("Tamaño máximo de archivo", "KB", config.maximoBytes)) {
-        if (config.maximoBytes >= config.minimoBytes) {
+    while (pedirTamano("Tamaño máximo de archivo", "KB", configuracion.maximoBytes)) {
+        if (configuracion.maximoBytes >= configuracion.minimoBytes) {
             return true;
         }
         cout << "Error: el máximo debe ser mayor o igual al mínimo.\n";
