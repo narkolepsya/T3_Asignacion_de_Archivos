@@ -59,11 +59,10 @@ void Estadisticas::mostrar(std::ostream& salida, size_t totalBloques, bool conti
     resumen << "Archivos creados: " << creados << '\n'
             << "Archivos eliminados: " << eliminados << '\n'
             << presentes << (presentes == 1 ? " archivo presente\n" : " archivos presentes\n");
-    if (contigua) {
-        mostrarFragmentacion(resumen);
-        resumen << "Fragmentación externa máxima: " << fragmentacionMaxima << " %\n";
-    } else {
-        resumen << "Fragmentación externa: N/A (el método puede usar bloques libres separados).\n";
+    mostrarFragmentacion(resumen);
+    resumen << "Fragmentación externa máxima: " << fragmentacionMaxima << " %\n";
+    if (!contigua) {
+        resumen << "El método puede utilizar bloques libres separados.\n";
     }
     if (accesos == 0) {
         resumen << "Sin accesos exitosos.\n";

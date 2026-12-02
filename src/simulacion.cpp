@@ -41,11 +41,8 @@ Simulacion::Simulacion(Disco& disco, const Configuracion& configuracion,
     if (esContigua()) {
         publicar(politica == PoliticaContigua::BestFit ? "Política contigua: best fit\n"
                                                       : "Política contigua: first fit\n");
-        resumen.registrarFragmentacion(disco);
-    } else {
-        publicar("Fragmentación externa: N/A (el método puede usar bloques libres separados).\n");
-        resumen.libres = disco.getBloquesLibres();
     }
+    resumen.registrarFragmentacion(disco);
     if (registro) {
         *registro << "t=0 s | Estado inicial\n";
         if (disco.getTotalBloques() <= limiteBloquesMapaRegistro) {
@@ -71,17 +68,11 @@ void Simulacion::publicar(const string& texto) {
 }
 
 void Simulacion::registrarEstado() {
-    if (esContigua()) {
-        resumen.registrarFragmentacion(disco);
-    } else {
-        resumen.libres = disco.getBloquesLibres();
-    }
+    resumen.registrarFragmentacion(disco);
 
     ostringstream estado;
     resumen.mostrarOcupacion(estado, disco.getTotalBloques());
-    if (esContigua()) {
-        resumen.mostrarFragmentacion(estado);
-    }
+    resumen.mostrarFragmentacion(estado);
     publicar(estado.str());
     if (registro && disco.getTotalBloques() <= limiteBloquesMapaRegistro) {
         disco.mostrarDisco(*registro);
