@@ -37,6 +37,10 @@ size_t Disco::getBloquesOcupados() const {
     return count(bitmap.begin(), bitmap.end(), true);
 }
 
+bool Disco::estaOcupado(size_t indiceBloque) const {
+    return bitmap.at(indiceBloque);
+}
+
 bool Disco::ocuparBloque(size_t indiceBloque, int idArchivo) {
     if (indiceBloque >= bitmap.size() || bitmap[indiceBloque]) {
         return false;

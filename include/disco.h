@@ -17,6 +17,7 @@ public:
     size_t getBloquesLibres() const;
     size_t getBloquesOcupados() const;
 
+    bool estaOcupado(size_t indiceBloque) const;
     bool ocuparBloque(size_t indiceBloque, int idArchivo);
     bool liberarBloque(size_t indiceBloque);
 
