@@ -28,7 +28,7 @@ Los archivos se representan en memoria. Cada uno conserva un identificador, su t
 | **Enlazada** | Los bloques pueden estar separados. Cada uno guarda una referencia al siguiente para formar una cadena. |
 | **Indexada** | Uno o más bloques índice guardan los números de los bloques que contienen los datos del archivo. |
 
-El programa intenta crear un archivo cada **2 segundos**. Desde el segundo **30**, cada **5 segundos** se elimina un archivo elegido al azar y, si queda alguno, se consulta una **posición lógica**, es decir, un desplazamiento en bytes desde el inicio del archivo. La simulación termina cuando una creación falla por falta de espacio. En contigua también puede terminar por **fragmentación externa**, cuando hay suficientes bloques libres en total, pero están repartidos en tramos demasiado pequeños para el archivo.
+El programa intenta crear un archivo cada **2 segundos**. Desde el segundo **30**, cada **5 segundos** se elimina un archivo elegido al azar y, si queda alguno, se consulta una **posición lógica**, es decir, un desplazamiento en bytes desde el inicio del archivo. La simulación termina cuando una creación falla por falta de espacio. En contigua también puede terminar por **fragmentación externa**, cuando hay suficientes bloques libres en total, pero están repartidos en tramos demasiado pequeños para el archivo. Además de esto, se hizo un video explicativo del programa ejecutable: [Video File System](https://youtu.be/vTHfOJoq_0c)
 
 ---
 
